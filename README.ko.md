@@ -25,12 +25,12 @@ Asuswrt-Merlin 공유기에서 신규 펌웨어 업데이트가 감지되었을 
 
 ## 설치 방법
 
-SSH로 공유기에 접속한 뒤 아래 명령어를 실행합니다. (`<YOUR_ID>`를 본인 GitHub 아이디로 변경하세요.)
+SSH로 공유기에 접속한 뒤 아래 명령어를 실행합니다.
 
 ```sh
 mkdir -p /jffs/addons/merlin-notify
-curl -fsSL "https://raw.githubusercontent.com/<YOUR_ID>/merlin-notify/main/merlin-notify.sh" -o /jffs/addons/merlin-notify/merlin-notify.sh
-curl -fsSL "https://raw.githubusercontent.com/<YOUR_ID>/merlin-notify/main/merlin-notify.asp" -o /jffs/addons/merlin-notify/merlin-notify.asp
+curl -fsSL "https://raw.githubusercontent.com/KRHugo/merlin-notify/main/merlin-notify.sh" -o /jffs/addons/merlin-notify/merlin-notify.sh
+curl -fsSL "https://raw.githubusercontent.com/KRHugo/merlin-notify/main/merlin-notify.asp" -o /jffs/addons/merlin-notify/merlin-notify.asp
 chmod +x /jffs/addons/merlin-notify/merlin-notify.sh
 /jffs/addons/merlin-notify/merlin-notify.sh install
 ```

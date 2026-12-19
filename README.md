@@ -25,12 +25,12 @@ A lightweight Asuswrt-Merlin addon that sends firmware update notifications to y
 
 ## Installation
 
-Connect to your router via SSH and run the following commands (replace `<YOUR_ID>` with your GitHub username):
+Connect to your router via SSH and run the following commands :
 
 ```sh
 mkdir -p /jffs/addons/merlin-notify
-curl -fsSL "https://raw.githubusercontent.com/<YOUR_ID>/merlin-notify/main/merlin-notify.sh" -o /jffs/addons/merlin-notify/merlin-notify.sh
-curl -fsSL "https://raw.githubusercontent.com/<YOUR_ID>/merlin-notify/main/merlin-notify.asp" -o /jffs/addons/merlin-notify/merlin-notify.asp
+curl -fsSL "https://raw.githubusercontent.com/KRHugo/merlin-notify/main/merlin-notify.sh" -o /jffs/addons/merlin-notify/merlin-notify.sh
+curl -fsSL "https://raw.githubusercontent.com/KRHugo/merlin-notify/main/merlin-notify.asp" -o /jffs/addons/merlin-notify/merlin-notify.asp
 chmod +x /jffs/addons/merlin-notify/merlin-notify.sh
 /jffs/addons/merlin-notify/merlin-notify.sh install
 ```
