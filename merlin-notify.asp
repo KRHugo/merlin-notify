@@ -70,7 +70,7 @@ function initial() {
     loadLastLog();
 }
 
-function saveAndAction(actionScript, statusMsg) {
+function saveSettings() {
     custom_settings.mn_enabled = document.getElementById("mn_enabled").value;
     custom_settings.mn_mask = document.getElementById("mn_mask").checked ? "1" : "0";
     custom_settings.mn_url = document.getElementById("mn_url").value.trim();
@@ -78,15 +78,41 @@ function saveAndAction(actionScript, statusMsg) {
     custom_settings.mn_headers_b64 = b64EncodeUnicode(document.getElementById("mn_headers").value.trim());
     custom_settings.mn_payload_b64 = b64EncodeUnicode(document.getElementById("mn_payload").value);
 
+    delete custom_settings.mn_test_active;
+    delete custom_settings.mn_test_url;
+    delete custom_settings.mn_test_method;
+    delete custom_settings.mn_test_headers_b64;
+    delete custom_settings.mn_test_payload_b64;
+
     document.getElementById("amng_custom").value = JSON.stringify(custom_settings);
-    document.form.action_script.value = actionScript;
+    document.form.action_script.value = "";
     document.getElementById("status_msg").style.color = "#5ef55e";
-    document.getElementById("status_msg").innerText = statusMsg;
+    document.getElementById("status_msg").innerText = "설정이 저장되었습니다.";
+    document.form.submit();
+}
+
+function testSendOnly() {
+    var testUrl = document.getElementById("mn_url").value.trim();
+    if (!testUrl) {
+        alert("테스트 발송할 Webhook URL을 입력하세요.");
+        return;
+    }
+
+    // 기존 저장값(custom_settings)은 변경하지 않고 복사본에 임시 테스트 값만 추가
+    var temp_settings = $.extend({}, custom_settings);
+    temp_settings.mn_test_active = "1";
+    temp_settings.mn_test_url = testUrl;
+    temp_settings.mn_test_method = document.getElementById("mn_method").value;
+    temp_settings.mn_test_headers_b64 = b64EncodeUnicode(document.getElementById("mn_headers").value.trim());
+    temp_settings.mn_test_payload_b64 = b64EncodeUnicode(document.getElementById("mn_payload").value);
+
+    document.getElementById("amng_custom").value = JSON.stringify(temp_settings);
+    document.form.action_script.value = "start_merlin_notify_test";
+    document.getElementById("status_msg").style.color = "#5ef55e";
+    document.getElementById("status_msg").innerText = "저장 없이 현재 입력값으로 테스트 발송 중... (약 3초 후 결과 갱신)";
     document.form.submit();
 
-    if (actionScript === "start_merlin_notify_test") {
-        setTimeout(loadLastLog, 3500);
-    }
+    setTimeout(loadLastLog, 3500);
 }
 
 function uninstallAddon() {
@@ -102,6 +128,11 @@ function uninstallAddon() {
     delete custom_settings.mn_method;
     delete custom_settings.mn_headers_b64;
     delete custom_settings.mn_payload_b64;
+    delete custom_settings.mn_test_active;
+    delete custom_settings.mn_test_url;
+    delete custom_settings.mn_test_method;
+    delete custom_settings.mn_test_headers_b64;
+    delete custom_settings.mn_test_payload_b64;
 
     document.getElementById("amng_custom").value = JSON.stringify(custom_settings);
     document.form.action_script.value = "start_merlin_notify_uninstall";
@@ -202,8 +233,8 @@ function loadLastLog() {
     </table>
 
     <div class="apply_gen" style="margin-top:15px;">
-        <input type="button" class="button_gen" value="설정 저장" onclick="saveAndAction('', '설정이 저장되었습니다.');">
-        <input type="button" class="button_gen" value="저장 후 테스트 발송" onclick="saveAndAction('start_merlin_notify_test', '테스트 발송 요청 중... (약 3초 후 결과 갱신)');">
+        <input type="button" class="button_gen" value="설정 저장" onclick="saveSettings();">
+        <input type="button" class="button_gen" value="테스트 발송" onclick="testSendOnly();">
     </div>
     <div id="status_msg" style="text-align:center; color:#5ef55e; margin-top:8px;"></div>
 
@@ -226,4 +257,4 @@ function loadLastLog() {
 </form>
 <div id="footer"></div>
 </body>
-</html>
+</html>s

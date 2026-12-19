@@ -21,7 +21,6 @@ send_notification() {
     ENABLED="$(get_setting mn_enabled)"
     [ -z "$ENABLED" ] && ENABLED="1"
 
-    # Skip auto notification if disabled
     if [ "$MODE" = "auto" ] && [ "$ENABLED" = "0" ]; then
         echo "[${NOW}] Skipped: Notifications are OFF. (Detected: ${NEW_VER})" > "$LOG_FILE"
         logger -t "$ADDON_NAME" "Notification skipped (disabled)."
@@ -30,10 +29,20 @@ send_notification() {
 
     MODEL="$(nvram get productid)"
     CUR_VER="$(nvram get buildno)_$(nvram get extendno)"
-    URL="$(get_setting mn_url)"
-    METHOD="$(get_setting mn_method)"
-    HEADERS_B64="$(get_setting mn_headers_b64)"
-    PAYLOAD_B64="$(get_setting mn_payload_b64)"
+
+    # 웹 UI의 저장 없는 테스트 발송인 경우 임시 키 사용 후 즉시 삭제
+    if [ "$MODE" = "test" ] && [ "$(get_setting mn_test_active)" = "1" ]; then
+        URL="$(get_setting mn_test_url)"
+        METHOD="$(get_setting mn_test_method)"
+        HEADERS_B64="$(get_setting mn_test_headers_b64)"
+        PAYLOAD_B64="$(get_setting mn_test_payload_b64)"
+        sed -i '/^mn_test_/d' "$SETTINGS_FILE"
+    else
+        URL="$(get_setting mn_url)"
+        METHOD="$(get_setting mn_method)"
+        HEADERS_B64="$(get_setting mn_headers_b64)"
+        PAYLOAD_B64="$(get_setting mn_payload_b64)"
+    fi
 
     if [ -z "$URL" ]; then
         echo "[${NOW}] Error: Webhook URL is empty." > "$LOG_FILE"
@@ -41,7 +50,6 @@ send_notification() {
         exit 1
     fi
 
-    # Temporary curl config for custom headers (mode 600)
     HDR_CFG="/tmp/mn_headers_$$.cfg"
     : > "$HDR_CFG"
     chmod 600 "$HDR_CFG"
@@ -56,7 +64,6 @@ send_notification() {
         done
     fi
 
-    # Base64 decode & variable substitution
     PAYLOAD=""
     if [ -n "$PAYLOAD_B64" ]; then
         PAYLOAD="$(echo "$PAYLOAD_B64" | openssl base64 -d -A 2>/dev/null)"
