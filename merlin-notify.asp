@@ -49,11 +49,9 @@ function toggleHeaderMask() {
 function initial() {
     show_menu();
 
-    // 알림 발송 활성화 상태 (기본 ON)
     var enabled = (custom_settings.mn_enabled !== undefined) ? custom_settings.mn_enabled : "1";
     document.getElementById("mn_enabled").value = enabled;
 
-    // 헤더 마스킹 상태 (기본 ON)
     var masked = (custom_settings.mn_mask !== undefined) ? custom_settings.mn_mask : "1";
     document.getElementById("mn_mask").checked = (masked === "1");
 
@@ -98,7 +96,6 @@ function uninstallAddon() {
         return;
     }
 
-    // custom_settings에서도 mn_* 키 제거
     delete custom_settings.mn_enabled;
     delete custom_settings.mn_mask;
     delete custom_settings.mn_url;

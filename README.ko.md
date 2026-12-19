@@ -4,11 +4,11 @@
 
 Asuswrt-Merlin 공유기에서 신규 펌웨어 업데이트가 감지되었을 때, 사용자가 지정한 Webhook URL(Slack, Mattermost, Discord, Telegram, 커스텀 서버 등)로 알림을 발송하는 경량 애드온입니다.
 
-![MerlinNotify UI Screenshot](docs/screenshot.png)
+![MerlinNotify UI Screenshot](docs/screenshot.ko.png)
 
 ## 주요 기능
 
-- **Merlin 웹 UI 통합 (`Addons → MerlinNotify`)**: SSH 없이 공유기 관리자 페이지에서 모든 설정을 관리합니다.
+- **Merlin 웹 UI 통합 (`도구(Tools) → MerlinNotify`)**: SSH 없이 공유기 관리자 페이지에서 모든 설정을 관리합니다.
 - **알림 발송 ON/OFF**: 필요에 따라 자동 알림 발송을 켜거나 끌 수 있습니다. (테스트 발송은 별도 동작)
 - **다양한 전송 방식 지원**: `POST (JSON)`, `POST (FORM)`, `GET (Query String)` 방식을 선택할 수 있습니다.
 - **커스텀 HTTP 헤더 및 마스킹**: `Authorization`, `X-API-Key` 등 다중 인증 헤더를 지원하며, 화면 마스킹 ON/OFF 기능을 제공합니다.
@@ -35,7 +35,7 @@ chmod +x /jffs/addons/merlin-notify/merlin-notify.sh
 /jffs/addons/merlin-notify/merlin-notify.sh install
 ```
 
-설치 완료 후 공유기 웹 관리자 페이지를 새로고침하면 좌측 **Addons → MerlinNotify** 메뉴가 나타납니다.
+설치 완료 후 공유기 웹 관리자 페이지를 강력 새로고침(`Ctrl + Shift + R`)하면 좌측 **도구(Tools) → MerlinNotify** 탭이 나타납니다.
 
 ## 사용 가능 치환 변수
 
@@ -57,7 +57,7 @@ chmod +x /jffs/addons/merlin-notify/merlin-notify.sh
 
 ## 제거 방법 (Uninstall)
 
-- **웹 UI**: **Addons → MerlinNotify** 페이지 하단의 제거 영역에 `DELETE`를 입력하고 **애드온 제거** 버튼을 클릭합니다.
+- **웹 UI**: **도구(Tools) → MerlinNotify** 페이지 하단의 제거 영역에 `DELETE`를 입력하고 **애드온 제거** 버튼을 클릭합니다.
 - **SSH CLI**:
   ```sh
   /jffs/addons/merlin-notify/merlin-notify.sh uninstall

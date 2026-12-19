@@ -21,9 +21,9 @@ send_notification() {
     ENABLED="$(get_setting mn_enabled)"
     [ -z "$ENABLED" ] && ENABLED="1"
 
-    # 자동 알림 발송 시 OFF 상태면 전송 생략
+    # Skip auto notification if disabled
     if [ "$MODE" = "auto" ] && [ "$ENABLED" = "0" ]; then
-        echo "[${NOW}] Skipped: 알림 발송 기능이 OFF 상태입니다. (감지 버전: ${NEW_VER})" > "$LOG_FILE"
+        echo "[${NOW}] Skipped: Notifications are OFF. (Detected: ${NEW_VER})" > "$LOG_FILE"
         logger -t "$ADDON_NAME" "Notification skipped (disabled)."
         exit 0
     fi
@@ -41,7 +41,7 @@ send_notification() {
         exit 1
     fi
 
-    # 커스텀 헤더용 임시 curl 설정 파일 생성 (권한 600)
+    # Temporary curl config for custom headers (mode 600)
     HDR_CFG="/tmp/mn_headers_$$.cfg"
     : > "$HDR_CFG"
     chmod 600 "$HDR_CFG"
@@ -56,7 +56,7 @@ send_notification() {
         done
     fi
 
-    # Base64 디코딩 및 변수 치환
+    # Base64 decode & variable substitution
     PAYLOAD=""
     if [ -n "$PAYLOAD_B64" ]; then
         PAYLOAD="$(echo "$PAYLOAD_B64" | openssl base64 -d -A 2>/dev/null)"
@@ -106,6 +106,7 @@ mount_ui() {
     am_get_webui_page "$ASP_FILE"
     if [ "$am_webui_page" = "none" ]; then
         logger -t "$ADDON_NAME" "No free WebUI slot available."
+        echo "Error: No free WebUI slot available."
         return 1
     fi
 
@@ -114,17 +115,21 @@ mount_ui() {
 
     if [ ! -f /tmp/menuTree.js ]; then
         cp /www/require/modules/menuTree.js /tmp/
-        mount -o bind /tmp/menuTree.js /www/require/modules/menuTree.js
     fi
 
     if ! grep -q "$am_webui_page" /tmp/menuTree.js; then
-        sed -i "/{url: \"javascript:var helpwindow=window.open('\/ext\/shared-jy\/redirect.htm')/i {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js 2>/dev/null || \
-        sed -i "/tabName: \"Addons\"/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
+        if grep -q "Tools_OtherSettings.asp" /tmp/menuTree.js; then
+            sed -i "/url: \"Tools_OtherSettings.asp\", tabName:/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
+        else
+            sed -i "/url: \"Advanced_System_Content.asp\", tabName:/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
+        fi
     fi
+
+    umount /www/require/modules/menuTree.js 2>/dev/null
+    mount -o bind /tmp/menuTree.js /www/require/modules/menuTree.js
 }
 
 install_hooks() {
-    # 기존 훅 정리 후 재등록 (업데이트 시 중복 방지)
     for f in /jffs/scripts/services-start /jffs/scripts/service-event /jffs/scripts/update-notification; do
         [ ! -f "$f" ] && echo "#!/bin/sh" > "$f"
         sed -i '/merlin-notify/d' "$f"
@@ -138,7 +143,7 @@ install_hooks() {
     chmod +x /jffs/scripts/services-start /jffs/scripts/service-event /jffs/scripts/update-notification
 
     mount_ui
-    echo "MerlinNotify 설치/업데이트 완료!"
+    echo "MerlinNotify installed/updated successfully!"
 }
 
 uninstall_addon() {
@@ -147,35 +152,35 @@ uninstall_addon() {
         CONFIRM="$2"
         sleep 2
     else
-        printf "MerlinNotify 애드온을 완전히 삭제하려면 DELETE 를 입력하세요: "
+        printf "Type DELETE to permanently uninstall MerlinNotify: "
         read -r CONFIRM
     fi
 
     if [ "$CONFIRM" != "DELETE" ]; then
-        echo "확인 문구가 일치하지 않아 삭제를 취소했습니다."
+        echo "Confirmation did not match. Uninstall aborted."
         logger -t "$ADDON_NAME" "Uninstall aborted: invalid confirmation."
         exit 1
     fi
 
-    # 1. 웹 UI 페이지 및 메뉴 트리 제거
     am_get_webui_page "$ASP_FILE"
     if [ "$am_webui_page" != "none" ] && [ -n "$am_webui_page" ]; then
         rm -f "/www/user/${am_webui_page}"
-        [ -f /tmp/menuTree.js ] && sed -i "/${am_webui_page}/d" /tmp/menuTree.js
+        if [ -f /tmp/menuTree.js ]; then
+            sed -i "/${am_webui_page}/d" /tmp/menuTree.js
+            umount /www/require/modules/menuTree.js 2>/dev/null
+            mount -o bind /tmp/menuTree.js /www/require/modules/menuTree.js
+        fi
     fi
     rm -f /www/user/merlin_notify_last.log "$LOG_FILE" /tmp/mn_resp.txt
 
-    # 2. 시스템 훅 스크립트에서 관련 라인 제거
     for f in /jffs/scripts/services-start /jffs/scripts/service-event /jffs/scripts/update-notification; do
         [ -f "$f" ] && sed -i '/merlin-notify/d' "$f"
     done
 
-    # 3. 저장된 설정값 제거
     [ -f "$SETTINGS_FILE" ] && sed -i '/^mn_/d' "$SETTINGS_FILE"
 
-    # 4. 애드온 디렉토리 삭제
     logger -t "$ADDON_NAME" "MerlinNotify has been completely uninstalled."
-    echo "MerlinNotify 애드온이 완전히 삭제되었습니다."
+    echo "MerlinNotify has been completely uninstalled."
     rm -rf "$ADDON_DIR"
 }
 

@@ -4,11 +4,11 @@
 
 A lightweight Asuswrt-Merlin addon that sends firmware update notifications to your custom Webhook URL (Slack, Mattermost, Discord, Telegram, or custom HTTP endpoints) whenever a new firmware version is detected.
 
-![MerlinNotify UI Screenshot](docs/screenshot.en.png)
+![MerlinNotify UI Screenshot](docs/screenshot.png)
 
 ## Key Features
 
-- **Native Merlin Web UI (`Addons → MerlinNotify`)**: Manage all settings directly from the router admin page.
+- **Native Merlin Web UI (`Tools → MerlinNotify`)**: Manage all settings directly from the router admin page.
 - **Notification Toggle (ON/OFF)**: Enable or pause automatic update notifications anytime while keeping Test Send available.
 - **Multiple Request Methods**: Supports `POST (JSON)`, `POST (FORM)`, and `GET (Query String)`.
 - **Custom HTTP Headers & Masking**: Add custom headers such as `Authorization` or `X-API-Key` with a toggleable UI masking option.
@@ -35,7 +35,7 @@ chmod +x /jffs/addons/merlin-notify/merlin-notify.sh
 /jffs/addons/merlin-notify/merlin-notify.sh install
 ```
 
-Refresh the router Web UI to access **Addons → MerlinNotify**.
+Hard-refresh (`Ctrl + Shift + R`) the router Web UI and open **Tools → MerlinNotify**.
 
 ## Template Variables
 
@@ -57,7 +57,7 @@ Refresh the router Web UI to access **Addons → MerlinNotify**.
 
 ## Uninstall
 
-- **Web UI**: Go to **Addons → MerlinNotify**, type `DELETE` in the Uninstall section, and click **Uninstall Addon**.
+- **Web UI**: Go to **Tools → MerlinNotify**, type `DELETE` in the Uninstall section, and click **Uninstall Addon**.
 - **SSH CLI**:
   ```sh
   /jffs/addons/merlin-notify/merlin-notify.sh uninstall
