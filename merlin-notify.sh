@@ -13,6 +13,21 @@ get_setting() {
     grep "^$1 " "$SETTINGS_FILE" 2>/dev/null | cut -d' ' -f2-
 }
 
+cleanup_ui() {
+    # 기존 MerlinNotify가 점유하던 user*.asp 슬롯 파일 모두 제거
+    for f in /www/user/user*.asp; do
+        [ -f "$f" ] || continue
+        if grep -q "MerlinNotify - Firmware Update Alert" "$f" 2>/dev/null; then
+            rm -f "$f"
+        fi
+    done
+
+    # /tmp/menuTree.js에서 기존 MerlinNotify 메뉴 라인 모두 제거
+    if [ -f /tmp/menuTree.js ]; then
+        sed -i "/tabName: \"${ADDON_NAME}\"/d" /tmp/menuTree.js
+    fi
+}
+
 send_notification() {
     NEW_VER="${1:-TEST_VERSION}"
     MODE="${2:-auto}"
@@ -30,7 +45,6 @@ send_notification() {
     MODEL="$(nvram get productid)"
     CUR_VER="$(nvram get buildno)_$(nvram get extendno)"
 
-    # 웹 UI의 저장 없는 테스트 발송인 경우 임시 키 사용 후 즉시 삭제
     if [ "$MODE" = "test" ] && [ "$(get_setting mn_test_active)" = "1" ]; then
         URL="$(get_setting mn_test_url)"
         METHOD="$(get_setting mn_test_method)"
@@ -110,6 +124,13 @@ send_notification() {
 }
 
 mount_ui() {
+    if [ ! -f /tmp/menuTree.js ]; then
+        cp /www/require/modules/menuTree.js /tmp/
+    fi
+
+    # 기존 슬롯·메뉴 정리 후 새 슬롯 할당 (중복 방지)
+    cleanup_ui
+
     am_get_webui_page "$ASP_FILE"
     if [ "$am_webui_page" = "none" ]; then
         logger -t "$ADDON_NAME" "No free WebUI slot available."
@@ -120,16 +141,10 @@ mount_ui() {
     cp -f "$ASP_FILE" "/www/user/${am_webui_page}"
     ln -sf "$LOG_FILE" "/www/user/merlin_notify_last.log"
 
-    if [ ! -f /tmp/menuTree.js ]; then
-        cp /www/require/modules/menuTree.js /tmp/
-    fi
-
-    if ! grep -q "$am_webui_page" /tmp/menuTree.js; then
-        if grep -q "Tools_OtherSettings.asp" /tmp/menuTree.js; then
-            sed -i "/url: \"Tools_OtherSettings.asp\", tabName:/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
-        else
-            sed -i "/url: \"Advanced_System_Content.asp\", tabName:/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
-        fi
+    if grep -q "Tools_OtherSettings.asp" /tmp/menuTree.js; then
+        sed -i "/url: \"Tools_OtherSettings.asp\", tabName:/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
+    else
+        sed -i "/url: \"Advanced_System_Content.asp\", tabName:/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
     fi
 
     umount /www/require/modules/menuTree.js 2>/dev/null
@@ -169,14 +184,10 @@ uninstall_addon() {
         exit 1
     fi
 
-    am_get_webui_page "$ASP_FILE"
-    if [ "$am_webui_page" != "none" ] && [ -n "$am_webui_page" ]; then
-        rm -f "/www/user/${am_webui_page}"
-        if [ -f /tmp/menuTree.js ]; then
-            sed -i "/${am_webui_page}/d" /tmp/menuTree.js
-            umount /www/require/modules/menuTree.js 2>/dev/null
-            mount -o bind /tmp/menuTree.js /www/require/modules/menuTree.js
-        fi
+    cleanup_ui
+    if [ -f /tmp/menuTree.js ]; then
+        umount /www/require/modules/menuTree.js 2>/dev/null
+        mount -o bind /tmp/menuTree.js /www/require/modules/menuTree.js
     fi
     rm -f /www/user/merlin_notify_last.log "$LOG_FILE" /tmp/mn_resp.txt
 
