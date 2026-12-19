@@ -19,6 +19,35 @@ function b64DecodeUnicode(str) {
     try { return decodeURIComponent(escape(atob(str))); } catch (e) { return ""; }
 }
 
+function closeLoading() {
+    if (typeof hideLoading === "function") {
+        try { hideLoading(); } catch (e) {}
+    }
+    var el = document.getElementById("Loading");
+    if (el) el.style.visibility = "hidden";
+    var bar = document.getElementById("LoadingBar");
+    if (bar) bar.style.visibility = "hidden";
+}
+
+function submitToMerlin(settingsObj, actionScript, waitSec, onDone) {
+    document.getElementById("amng_custom").value = JSON.stringify(settingsObj);
+    document.form.action_script.value = actionScript;
+    document.form.action_wait.value = String(waitSec);
+
+    showLoading(waitSec);
+    $.ajax({
+        url: "/start_apply.htm",
+        type: "POST",
+        data: $(document.form).serialize(),
+        complete: function() {
+            setTimeout(function() {
+                closeLoading();
+                if (typeof onDone === "function") onDone();
+            }, (waitSec * 1000) + 200);
+        }
+    });
+}
+
 function maskHeaderText(raw) {
     if (!raw || !raw.trim()) return "(설정된 커스텀 헤더 없음)";
     return raw.split(/\r?\n/).map(function(line) {
@@ -48,6 +77,10 @@ function toggleHeaderMask() {
 
 function initial() {
     show_menu();
+
+    var pageName = window.location.pathname.replace(/^\//, "");
+    document.form.current_page.value = pageName;
+    document.form.next_page.value = pageName;
 
     var enabled = (custom_settings.mn_enabled !== undefined) ? custom_settings.mn_enabled : "1";
     document.getElementById("mn_enabled").value = enabled;
@@ -84,11 +117,12 @@ function saveSettings() {
     delete custom_settings.mn_test_headers_b64;
     delete custom_settings.mn_test_payload_b64;
 
-    document.getElementById("amng_custom").value = JSON.stringify(custom_settings);
-    document.form.action_script.value = "";
     document.getElementById("status_msg").style.color = "#5ef55e";
-    document.getElementById("status_msg").innerText = "설정이 저장되었습니다.";
-    document.form.submit();
+    document.getElementById("status_msg").innerText = "설정을 저장하는 중...";
+
+    submitToMerlin(custom_settings, "", 2, function() {
+        document.getElementById("status_msg").innerText = "설정이 저장되었습니다.";
+    });
 }
 
 function testSendOnly() {
@@ -98,7 +132,6 @@ function testSendOnly() {
         return;
     }
 
-    // 기존 저장값(custom_settings)은 변경하지 않고 복사본에 임시 테스트 값만 추가
     var temp_settings = $.extend({}, custom_settings);
     temp_settings.mn_test_active = "1";
     temp_settings.mn_test_url = testUrl;
@@ -106,13 +139,16 @@ function testSendOnly() {
     temp_settings.mn_test_headers_b64 = b64EncodeUnicode(document.getElementById("mn_headers").value.trim());
     temp_settings.mn_test_payload_b64 = b64EncodeUnicode(document.getElementById("mn_payload").value);
 
-    document.getElementById("amng_custom").value = JSON.stringify(temp_settings);
-    document.form.action_script.value = "start_merlin_notify_test";
     document.getElementById("status_msg").style.color = "#5ef55e";
-    document.getElementById("status_msg").innerText = "저장 없이 현재 입력값으로 테스트 발송 중... (약 3초 후 결과 갱신)";
-    document.form.submit();
+    document.getElementById("status_msg").innerText = "저장 없이 현재 입력값으로 테스트 발송 중...";
 
-    setTimeout(loadLastLog, 3500);
+    submitToMerlin(temp_settings, "start_merlin_notify_test", 2, function() {
+        document.getElementById("status_msg").innerText = "테스트 발송 요청 완료. 결과를 갱신하는 중...";
+        setTimeout(function() {
+            loadLastLog();
+            document.getElementById("status_msg").innerText = "테스트 발송이 완료되었습니다.";
+        }, 1500);
+    });
 }
 
 function uninstallAddon() {
@@ -134,15 +170,12 @@ function uninstallAddon() {
     delete custom_settings.mn_test_headers_b64;
     delete custom_settings.mn_test_payload_b64;
 
-    document.getElementById("amng_custom").value = JSON.stringify(custom_settings);
-    document.form.action_script.value = "start_merlin_notify_uninstall";
     document.getElementById("status_msg").style.color = "#ff7070";
     document.getElementById("status_msg").innerText = "MerlinNotify 애드온을 삭제 중입니다... 잠시 후 메인 화면으로 이동합니다.";
-    document.form.submit();
 
-    setTimeout(function() {
+    submitToMerlin(custom_settings, "start_merlin_notify_uninstall", 4, function() {
         window.location.href = "/index.asp";
-    }, 4500);
+    });
 }
 
 function loadLastLog() {
@@ -257,4 +290,4 @@ function loadLastLog() {
 </form>
 <div id="footer"></div>
 </body>
-</html>s
+</html>
