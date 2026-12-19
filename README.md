@@ -4,7 +4,7 @@
 
 A lightweight Asuswrt-Merlin addon that sends firmware update notifications to your custom Webhook URL (Slack, Mattermost, Discord, Telegram, or custom HTTP endpoints) whenever a new firmware version is detected.
 
-![MerlinNotify UI Screenshot](docs/screenshot.en.png)
+![MerlinNotify UI Screenshot](docs/screenshot.png)
 
 ## Key Features
 
