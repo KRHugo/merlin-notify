@@ -35,11 +35,8 @@ var I18N = {
         lbl_payload: "Parameters / Payload",
         default_payload: '{"text": "[{{MODEL}}] New firmware detected: {{NEW}} (Current: {{CURRENT}})"}',
         lbl_last_result: "Last Send Result",
-        lbl_last_req: "Last Request",
-        lbl_last_req_sub: "(Request Details)",
         loading: "Loading...",
         no_log: "No notification history yet.",
-        no_req_log: "No request history yet.",
         btn_save: "Save Settings",
         btn_test: "Test Send",
         msg_saving: "Saving settings...",
@@ -73,11 +70,8 @@ var I18N = {
         lbl_payload: "전달 파라미터 / 페이로드",
         default_payload: '{"text": "[{{MODEL}}] 새 펌웨어 감지: {{NEW}} (현재: {{CURRENT}})"}',
         lbl_last_result: "최근 발송 결과",
-        lbl_last_req: "최근 발송 요청",
-        lbl_last_req_sub: "(Request 상세)",
         loading: "로딩 중...",
         no_log: "아직 발송 기록이 없습니다.",
-        no_req_log: "아직 발송 요청 기록이 없습니다.",
         btn_save: "설정 저장",
         btn_test: "테스트 발송",
         msg_saving: "설정을 저장하는 중...",
@@ -111,11 +105,8 @@ var I18N = {
         lbl_payload: "パラメーター / ペイロード",
         default_payload: '{"text": "[{{MODEL}}] 新しいファームウェアを検出: {{NEW}} (現在: {{CURRENT}})"}',
         lbl_last_result: "最近の送信結果",
-        lbl_last_req: "最近のリクエスト",
-        lbl_last_req_sub: "(Request詳細)",
         loading: "読み込み中...",
         no_log: "送信履歴はまだありません。",
-        no_req_log: "リクエスト履歴はまだありません。",
         btn_save: "設定を保存",
         btn_test: "テスト送信",
         msg_saving: "設定を保存しています...",
@@ -142,7 +133,6 @@ var MERLIN_LANG_MAP = {
 
 var currentLang = "en";
 var hasLastLog = false;
-var hasLastReq = false;
 
 function resolveLang(merlinCode) {
     var mapped = MERLIN_LANG_MAP[merlinCode];
@@ -184,7 +174,6 @@ function applyI18n(merlinCode) {
 
     toggleHeaderMask();
     if (!hasLastLog) document.getElementById("last_log").innerText = t("no_log");
-    if (!hasLastReq) document.getElementById("last_req").innerText = t("no_req_log");
 }
 
 function b64EncodeUnicode(str) {
@@ -370,14 +359,6 @@ function loadLastLog() {
         hasLastLog = false;
         document.getElementById("last_log").innerText = t("no_log");
     });
-
-    $.get("/user/merlin_notify_last_req.log?t=" + ts, function(data) {
-        hasLastReq = true;
-        document.getElementById("last_req").innerText = data;
-    }).fail(function() {
-        hasLastReq = false;
-        document.getElementById("last_req").innerText = t("no_req_log");
-    });
 }
 </script>
 </head>
@@ -466,15 +447,6 @@ function loadLastLog() {
         <tr>
             <th data-i18n="lbl_last_result">Last Send Result</th>
             <td><div id="last_log" style="color:#ffcc00; font-family:monospace; word-break:break-all;" data-i18n="loading">Loading...</div></td>
-        </tr>
-        <tr>
-            <th>
-                <span data-i18n="lbl_last_req">Last Request</span><br>
-                <span style="font-weight:normal; font-size:11px; color:#ccc;" data-i18n="lbl_last_req_sub">(Request Details)</span>
-            </th>
-            <td>
-                <pre id="last_req" style="margin:0; padding:8px; background:#263033; color:#9ce5ff; border:1px solid #555; font-family:monospace; font-size:11px; white-space:pre-wrap; word-break:break-all; max-height:180px; overflow-y:auto;" data-i18n="loading">Loading...</pre>
-            </td>
         </tr>
     </table>
 
