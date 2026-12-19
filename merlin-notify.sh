@@ -6,6 +6,7 @@ ADDON_DIR="/jffs/addons/merlin-notify"
 ASP_FILE="${ADDON_DIR}/merlin-notify.asp"
 SETTINGS_FILE="/jffs/addons/custom_settings.txt"
 LOG_FILE="/tmp/merlin_notify_last.log"
+REQ_LOG_FILE="/tmp/merlin_notify_last_req.log"
 
 . /usr/sbin/helper.sh
 
@@ -14,7 +15,6 @@ get_setting() {
 }
 
 cleanup_ui() {
-    # 기존 MerlinNotify가 점유하던 user*.asp 슬롯 파일 모두 제거
     for f in /www/user/user*.asp; do
         [ -f "$f" ] || continue
         if grep -q "MerlinNotify - Firmware Update Alert" "$f" 2>/dev/null; then
@@ -22,7 +22,6 @@ cleanup_ui() {
         fi
     done
 
-    # /tmp/menuTree.js에서 기존 MerlinNotify 메뉴 라인 모두 제거
     if [ -f /tmp/menuTree.js ]; then
         sed -i "/tabName: \"${ADDON_NAME}\"/d" /tmp/menuTree.js
     fi
@@ -50,16 +49,20 @@ send_notification() {
         METHOD="$(get_setting mn_test_method)"
         HEADERS_B64="$(get_setting mn_test_headers_b64)"
         PAYLOAD_B64="$(get_setting mn_test_payload_b64)"
+        MASK_HDR="$(get_setting mn_test_mask)"
         sed -i '/^mn_test_/d' "$SETTINGS_FILE"
     else
         URL="$(get_setting mn_url)"
         METHOD="$(get_setting mn_method)"
         HEADERS_B64="$(get_setting mn_headers_b64)"
         PAYLOAD_B64="$(get_setting mn_payload_b64)"
+        MASK_HDR="$(get_setting mn_mask)"
     fi
+    [ -z "$MASK_HDR" ] && MASK_HDR="1"
 
     if [ -z "$URL" ]; then
         echo "[${NOW}] Error: Webhook URL is empty." > "$LOG_FILE"
+        echo "[${NOW}] Request aborted: Webhook URL is empty." > "$REQ_LOG_FILE"
         logger -t "$ADDON_NAME" "Webhook URL is empty. Aborted."
         exit 1
     fi
@@ -88,6 +91,53 @@ send_notification() {
             -e "s|{{TIME}}|${NOW}|g")"
     fi
 
+    HTTP_METHOD="POST"
+    REQ_URL="$URL"
+    CONTENT_TYPE=""
+    case "$METHOD" in
+        json)
+            CONTENT_TYPE="Content-Type: application/json"
+            ;;
+        form)
+            CONTENT_TYPE="Content-Type: application/x-www-form-urlencoded"
+            ;;
+        get)
+            HTTP_METHOD="GET"
+            SEP="?"
+            echo "$URL" | grep -q "?" && SEP="&"
+            [ -n "$PAYLOAD" ] && REQ_URL="${URL}${SEP}${PAYLOAD}"
+            ;;
+        *)
+            rm -f "$HDR_CFG"
+            echo "[${NOW}] Error: Unknown method ($METHOD)" > "$LOG_FILE"
+            exit 1
+            ;;
+    esac
+
+    # 발송 Request 정보 기록
+    {
+        echo "[${NOW}] ${HTTP_METHOD} ${REQ_URL}"
+        echo "--- Headers ---"
+        [ -n "$CONTENT_TYPE" ] && echo "$CONTENT_TYPE"
+        if [ -n "$HEADERS_B64" ]; then
+            printf '%s\n' "$(echo "$HEADERS_B64" | openssl base64 -d -A 2>/dev/null)" | while IFS= read -r line; do
+                clean_line="$(printf '%s' "$line" | tr -d '\r')"
+                [ -z "$clean_line" ] && continue
+                echo "$clean_line" | grep -q ":" || continue
+                if [ "$MASK_HDR" = "1" ]; then
+                    hdr_key="$(printf '%s' "$clean_line" | cut -d':' -f1)"
+                    echo "${hdr_key}: ••••••••••••"
+                else
+                    echo "$clean_line"
+                fi
+            done
+        fi
+        if [ "$METHOD" != "get" ]; then
+            echo "--- Body ---"
+            printf '%s\n' "${PAYLOAD:-(empty)}"
+        fi
+    } > "$REQ_LOG_FILE"
+
     case "$METHOD" in
         json)
             HTTP_CODE=$(curl -sS -K "$HDR_CFG" -o /tmp/mn_resp.txt -w "%{http_code}" \
@@ -100,17 +150,8 @@ send_notification() {
                 --data "$PAYLOAD" "$URL" 2>&1)
             ;;
         get)
-            SEP="?"
-            echo "$URL" | grep -q "?" && SEP="&"
-            TARGET_URL="${URL}"
-            [ -n "$PAYLOAD" ] && TARGET_URL="${URL}${SEP}${PAYLOAD}"
             HTTP_CODE=$(curl -sS -G -K "$HDR_CFG" -o /tmp/mn_resp.txt -w "%{http_code}" \
-                "$TARGET_URL" 2>&1)
-            ;;
-        *)
-            rm -f "$HDR_CFG"
-            echo "[${NOW}] Error: Unknown method ($METHOD)" > "$LOG_FILE"
-            exit 1
+                "$REQ_URL" 2>&1)
             ;;
     esac
 
@@ -128,7 +169,6 @@ mount_ui() {
         cp /www/require/modules/menuTree.js /tmp/
     fi
 
-    # 기존 슬롯·메뉴 정리 후 새 슬롯 할당 (중복 방지)
     cleanup_ui
 
     am_get_webui_page "$ASP_FILE"
@@ -140,6 +180,7 @@ mount_ui() {
 
     cp -f "$ASP_FILE" "/www/user/${am_webui_page}"
     ln -sf "$LOG_FILE" "/www/user/merlin_notify_last.log"
+    ln -sf "$REQ_LOG_FILE" "/www/user/merlin_notify_last_req.log"
 
     if grep -q "Tools_OtherSettings.asp" /tmp/menuTree.js; then
         sed -i "/url: \"Tools_OtherSettings.asp\", tabName:/a {url: \"${am_webui_page}\", tabName: \"${ADDON_NAME}\"}," /tmp/menuTree.js
@@ -189,7 +230,7 @@ uninstall_addon() {
         umount /www/require/modules/menuTree.js 2>/dev/null
         mount -o bind /tmp/menuTree.js /www/require/modules/menuTree.js
     fi
-    rm -f /www/user/merlin_notify_last.log "$LOG_FILE" /tmp/mn_resp.txt
+    rm -f /www/user/merlin_notify_last.log /www/user/merlin_notify_last_req.log "$LOG_FILE" "$REQ_LOG_FILE" /tmp/mn_resp.txt
 
     for f in /jffs/scripts/services-start /jffs/scripts/service-event /jffs/scripts/update-notification; do
         [ -f "$f" ] && sed -i '/merlin-notify/d' "$f"

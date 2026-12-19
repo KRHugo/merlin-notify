@@ -116,6 +116,7 @@ function saveSettings() {
     delete custom_settings.mn_test_method;
     delete custom_settings.mn_test_headers_b64;
     delete custom_settings.mn_test_payload_b64;
+    delete custom_settings.mn_test_mask;
 
     document.getElementById("status_msg").style.color = "#5ef55e";
     document.getElementById("status_msg").innerText = "설정을 저장하는 중...";
@@ -138,6 +139,7 @@ function testSendOnly() {
     temp_settings.mn_test_method = document.getElementById("mn_method").value;
     temp_settings.mn_test_headers_b64 = b64EncodeUnicode(document.getElementById("mn_headers").value.trim());
     temp_settings.mn_test_payload_b64 = b64EncodeUnicode(document.getElementById("mn_payload").value);
+    temp_settings.mn_test_mask = document.getElementById("mn_mask").checked ? "1" : "0";
 
     document.getElementById("status_msg").style.color = "#5ef55e";
     document.getElementById("status_msg").innerText = "저장 없이 현재 입력값으로 테스트 발송 중...";
@@ -169,6 +171,7 @@ function uninstallAddon() {
     delete custom_settings.mn_test_method;
     delete custom_settings.mn_test_headers_b64;
     delete custom_settings.mn_test_payload_b64;
+    delete custom_settings.mn_test_mask;
 
     document.getElementById("status_msg").style.color = "#ff7070";
     document.getElementById("status_msg").innerText = "MerlinNotify 애드온을 삭제 중입니다... 잠시 후 메인 화면으로 이동합니다.";
@@ -179,10 +182,17 @@ function uninstallAddon() {
 }
 
 function loadLastLog() {
-    $.get("/user/merlin_notify_last.log?t=" + new Date().getTime(), function(data) {
+    var ts = new Date().getTime();
+    $.get("/user/merlin_notify_last.log?t=" + ts, function(data) {
         document.getElementById("last_log").innerText = data;
     }).fail(function() {
         document.getElementById("last_log").innerText = "아직 발송 기록이 없습니다.";
+    });
+
+    $.get("/user/merlin_notify_last_req.log?t=" + ts, function(data) {
+        document.getElementById("last_req").innerText = data;
+    }).fail(function() {
+        document.getElementById("last_req").innerText = "아직 발송 요청 기록이 없습니다.";
     });
 }
 </script>
@@ -262,6 +272,12 @@ function loadLastLog() {
         <tr>
             <th>최근 발송 결과</th>
             <td><div id="last_log" style="color:#ffcc00; font-family:monospace; word-break:break-all;">로딩 중...</div></td>
+        </tr>
+        <tr>
+            <th>최근 발송 요청<br><span style="font-weight:normal; font-size:11px; color:#ccc;">(Request 상세)</span></th>
+            <td>
+                <pre id="last_req" style="margin:0; padding:8px; background:#263033; color:#9ce5ff; border:1px solid #555; font-family:monospace; font-size:11px; white-space:pre-wrap; word-break:break-all; max-height:180px; overflow-y:auto;">로딩 중...</pre>
+            </td>
         </tr>
     </table>
 
