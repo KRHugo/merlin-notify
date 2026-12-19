@@ -7,6 +7,7 @@ ASP_FILE="${ADDON_DIR}/merlin-notify.asp"
 SETTINGS_FILE="/jffs/addons/custom_settings.txt"
 LOG_FILE="/tmp/merlin_notify_last.log"
 REQ_LOG_FILE="/tmp/merlin_notify_last_req.log"
+REPO_URL="https://raw.githubusercontent.com/KRHugo/merlin-notify/main"
 
 . /usr/sbin/helper.sh
 
@@ -24,6 +25,20 @@ cleanup_ui() {
 
     if [ -f /tmp/menuTree.js ]; then
         sed -i "/tabName: \"${ADDON_NAME}\"/d" /tmp/menuTree.js
+    fi
+}
+
+download_asp() {
+    TMP_ASP="/tmp/merlin-notify.asp.tmp"
+    echo "Downloading merlin-notify.asp..."
+    if curl -fsSL "${REPO_URL}/merlin-notify.asp" -o "$TMP_ASP" && [ -s "$TMP_ASP" ]; then
+        mkdir -p "$ADDON_DIR"
+        mv -f "$TMP_ASP" "$ASP_FILE"
+        return 0
+    else
+        rm -f "$TMP_ASP"
+        echo "Error: Failed to download merlin-notify.asp from ${REPO_URL}"
+        return 1
     fi
 }
 
@@ -114,7 +129,6 @@ send_notification() {
             ;;
     esac
 
-    # 발송 Request 정보 기록
     {
         echo "[${NOW}] ${HTTP_METHOD} ${REQ_URL}"
         echo "--- Headers ---"
@@ -193,6 +207,22 @@ mount_ui() {
 }
 
 install_hooks() {
+    mkdir -p "$ADDON_DIR"
+
+    if [ "$1" != "--local" ]; then
+        if ! download_asp; then
+            if [ -f "$ASP_FILE" ]; then
+                echo "Warning: Using existing local merlin-notify.asp."
+            else
+                echo "Install aborted: merlin-notify.asp not found."
+                exit 1
+            fi
+        fi
+    elif [ ! -f "$ASP_FILE" ]; then
+        echo "Error: Local merlin-notify.asp not found."
+        exit 1
+    fi
+
     for f in /jffs/scripts/services-start /jffs/scripts/service-event /jffs/scripts/update-notification; do
         [ ! -f "$f" ] && echo "#!/bin/sh" > "$f"
         sed -i '/merlin-notify/d' "$f"
@@ -207,6 +237,20 @@ install_hooks() {
 
     mount_ui
     echo "MerlinNotify installed/updated successfully!"
+}
+
+update_addon() {
+    TMP_SH="/tmp/merlin-notify.sh.tmp"
+    echo "Updating MerlinNotify..."
+    if curl -fsSL "${REPO_URL}/merlin-notify.sh" -o "$TMP_SH" && [ -s "$TMP_SH" ]; then
+        mv -f "$TMP_SH" "${ADDON_DIR}/merlin-notify.sh"
+        chmod +x "${ADDON_DIR}/merlin-notify.sh"
+        exec "${ADDON_DIR}/merlin-notify.sh" install
+    else
+        rm -f "$TMP_SH"
+        echo "Error: Failed to download latest merlin-notify.sh."
+        exit 1
+    fi
 }
 
 uninstall_addon() {
@@ -244,10 +288,11 @@ uninstall_addon() {
 }
 
 case "$1" in
-    install)   install_hooks ;;
+    install)   install_hooks "$2" ;;
+    update)    update_addon ;;
     mount)     mount_ui ;;
     send)      send_notification "$2" "auto" ;;
     test)      send_notification "TEST_VERSION" "test" ;;
     uninstall) uninstall_addon "$2" "$3" ;;
-    *)         echo "Usage: $0 {install|mount|send [version]|test|uninstall}" ;;
+    *)         echo "Usage: $0 {install [--local]|update|mount|send [version]|test|uninstall}" ;;
 esac

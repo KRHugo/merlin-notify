@@ -14,7 +14,7 @@
 var custom_settings = <% get_custom_settings(); %>;
 
 // =========================================================
-// i18n Language Dictionary (새 언어 추가 시 여기에 객체만 추가)
+// i18n Language Dictionary (Add new language objects here)
 // =========================================================
 var I18N = {
     en: {
@@ -124,7 +124,6 @@ var I18N = {
     }
 };
 
-// Merlin preferred_lang 코드 -> I18N 키 매핑
 var MERLIN_LANG_MAP = {
     "EN": "en",
     "KR": "ko",
