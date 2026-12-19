@@ -18,11 +18,8 @@ var router_lang = "<% nvram_get("preferred_lang"); %>";
 // =========================================================
 var I18N = {
     en: {
-        _name: "English",
         title: "MerlinNotify - Firmware Update Alert Settings",
         vars_hint: "Available variables: <b>{{MODEL}}</b>, <b>{{CURRENT}}</b>, <b>{{NEW}}</b>, <b>{{TIME}}</b>",
-        lang_label: "Language",
-        lang_auto: "Auto (Router)",
         lbl_enabled: "Enable Notifications",
         opt_enabled_on: "ON (Auto-send when new firmware is detected)",
         opt_enabled_off: "OFF (Pause automatic notifications)",
@@ -59,11 +56,8 @@ var I18N = {
         msg_uninstalling: "Uninstalling MerlinNotify... Redirecting to the main page shortly."
     },
     ko: {
-        _name: "한국어",
         title: "MerlinNotify - 펌웨어 업데이트 알림 설정",
         vars_hint: "사용 가능 변수: <b>{{MODEL}}</b>, <b>{{CURRENT}}</b>, <b>{{NEW}}</b>, <b>{{TIME}}</b>",
-        lang_label: "언어",
-        lang_auto: "자동 (공유기 설정)",
         lbl_enabled: "알림 발송 활성화",
         opt_enabled_on: "ON (새 펌웨어 감지 시 자동 발송)",
         opt_enabled_off: "OFF (자동 발송 중지)",
@@ -100,11 +94,8 @@ var I18N = {
         msg_uninstalling: "MerlinNotify 애드온을 삭제 중입니다... 잠시 후 메인 화면으로 이동합니다."
     },
     ja: {
-        _name: "日本語",
         title: "MerlinNotify - ファームウェア更新通知設定",
         vars_hint: "使用可能な変数: <b>{{MODEL}}</b>, <b>{{CURRENT}}</b>, <b>{{NEW}}</b>, <b>{{TIME}}</b>",
-        lang_label: "言語",
-        lang_auto: "自動 (ルーター設定)",
         lbl_enabled: "通知の有効化",
         opt_enabled_on: "ON (新しいファームウェア検出時に自動送信)",
         opt_enabled_off: "OFF (自動送信を一時停止)",
@@ -153,11 +144,8 @@ var currentLang = "en";
 var hasLastLog = false;
 var hasLastReq = false;
 
-function resolveLang(settingVal) {
-    if (settingVal && settingVal !== "auto" && I18N[settingVal]) {
-        return settingVal;
-    }
-    var mapped = MERLIN_LANG_MAP[router_lang];
+function resolveLang(merlinCode) {
+    var mapped = MERLIN_LANG_MAP[merlinCode];
     return (mapped && I18N[mapped]) ? mapped : "en";
 }
 
@@ -171,28 +159,8 @@ function t(key) {
     return key;
 }
 
-function buildLangSelector() {
-    var sel = document.getElementById("mn_lang");
-    sel.innerHTML = "";
-
-    var optAuto = document.createElement("option");
-    optAuto.value = "auto";
-    optAuto.setAttribute("data-i18n", "lang_auto");
-    optAuto.innerText = t("lang_auto");
-    sel.appendChild(optAuto);
-
-    for (var code in I18N) {
-        if (I18N.hasOwnProperty(code)) {
-            var opt = document.createElement("option");
-            opt.value = code;
-            opt.innerText = I18N[code]._name || code;
-            sel.appendChild(opt);
-        }
-    }
-}
-
-function applyI18n(langSetting) {
-    currentLang = resolveLang(langSetting);
+function applyI18n(merlinCode) {
+    currentLang = resolveLang(merlinCode);
 
     var textNodes = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < textNodes.length; i++) {
@@ -219,9 +187,23 @@ function applyI18n(langSetting) {
     if (!hasLastReq) document.getElementById("last_req").innerText = t("no_req_log");
 }
 
-function onLangChange() {
-    var selected = document.getElementById("mn_lang").value;
-    applyI18n(selected);
+function bindHeaderLangHook() {
+    // Merlin 상단 헤더 언어 변경 함수(submit_language) 후킹
+    if (typeof window.submit_language === "function" && !window._mnLangHooked) {
+        window._mnLangHooked = true;
+        var origSubmitLang = window.submit_language;
+        window.submit_language = function(obj) {
+            if (obj && obj.id) {
+                applyI18n(obj.id);
+            }
+            return origSubmitLang.apply(this, arguments);
+        };
+    }
+
+    // select 형태의 헤더 드롭박스인 경우에도 대응
+    $(document).on("change", "#TopBanner select[name='preferred_lang'], #select_lang", function() {
+        applyI18n($(this).val());
+    });
 }
 
 function b64EncodeUnicode(str) {
@@ -289,15 +271,12 @@ function toggleHeaderMask() {
 
 function initial() {
     show_menu();
+    bindHeaderLangHook();
+    applyI18n(router_lang);
 
     var pageName = window.location.pathname.replace(/^\//, "");
     document.form.current_page.value = pageName;
     document.form.next_page.value = pageName;
-
-    buildLangSelector();
-    var savedLang = custom_settings.mn_lang || "auto";
-    document.getElementById("mn_lang").value = savedLang;
-    applyI18n(savedLang);
 
     var enabled = (custom_settings.mn_enabled !== undefined) ? custom_settings.mn_enabled : "1";
     document.getElementById("mn_enabled").value = enabled;
@@ -321,7 +300,7 @@ function initial() {
 }
 
 function saveSettings() {
-    custom_settings.mn_lang = document.getElementById("mn_lang").value;
+    delete custom_settings.mn_lang;
     custom_settings.mn_enabled = document.getElementById("mn_enabled").value;
     custom_settings.mn_mask = document.getElementById("mn_mask").checked ? "1" : "0";
     custom_settings.mn_url = document.getElementById("mn_url").value.trim();
@@ -444,13 +423,7 @@ function loadLastLog() {
 <table width="760px" border="0" cellpadding="4" cellspacing="0" class="FormTitle">
 <tbody>
 <tr><td bgcolor="#4D595D" valign="top">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 4px 0;">
-        <div class="formfonttitle" style="margin:0;" data-i18n="title">MerlinNotify - Firmware Update Alert Settings</div>
-        <div style="margin-right:6px;">
-            <span style="color:#ccc; font-size:12px; margin-right:4px;" data-i18n="lang_label">Language</span>
-            <select id="mn_lang" class="input_option" onchange="onLangChange();"></select>
-        </div>
-    </div>
+    <div class="formfonttitle" style="margin:10px 0;" data-i18n="title">MerlinNotify - Firmware Update Alert Settings</div>
     <div style="margin:0 0 15px 5px; color:#ccc;" data-i18n-html="vars_hint">
         Available variables: <b>{{MODEL}}</b>, <b>{{CURRENT}}</b>, <b>{{NEW}}</b>, <b>{{TIME}}</b>
     </div>
