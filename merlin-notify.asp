@@ -5,13 +5,13 @@
 <title>MerlinNotify - Firmware Update Alert</title>
 <link rel="stylesheet" href="/index_style.css">
 <link rel="stylesheet" href="/form_style.css">
-<script src="/js/jquery.js"></script>
-<script src="/state.js"></script>
-<script src="/general.js"></script>
-<script src="/popup.js"></script>
+<script type="text/javascript" src="/js/jquery.js"></script>
+<script type="text/javascript" src="/state.js"></script>
+<script type="text/javascript" src="/general.js"></script>
+<script type="text/javascript" src="/popup.js"></script>
+<script type="text/javascript" src="/help.js"></script>
 <script>
 var custom_settings = <% get_custom_settings(); %>;
-var router_lang = "<% nvram_get("preferred_lang"); %>";
 
 // =========================================================
 // i18n Language Dictionary (새 언어 추가 시 여기에 객체만 추가)
@@ -187,25 +187,6 @@ function applyI18n(merlinCode) {
     if (!hasLastReq) document.getElementById("last_req").innerText = t("no_req_log");
 }
 
-function bindHeaderLangHook() {
-    // Merlin 상단 헤더 언어 변경 함수(submit_language) 후킹
-    if (typeof window.submit_language === "function" && !window._mnLangHooked) {
-        window._mnLangHooked = true;
-        var origSubmitLang = window.submit_language;
-        window.submit_language = function(obj) {
-            if (obj && obj.id) {
-                applyI18n(obj.id);
-            }
-            return origSubmitLang.apply(this, arguments);
-        };
-    }
-
-    // select 형태의 헤더 드롭박스인 경우에도 대응
-    $(document).on("change", "#TopBanner select[name='preferred_lang'], #select_lang", function() {
-        applyI18n($(this).val());
-    });
-}
-
 function b64EncodeUnicode(str) {
     return btoa(unescape(encodeURIComponent(str)));
 }
@@ -271,12 +252,13 @@ function toggleHeaderMask() {
 
 function initial() {
     show_menu();
-    bindHeaderLangHook();
-    applyI18n(router_lang);
 
     var pageName = window.location.pathname.replace(/^\//, "");
     document.form.current_page.value = pageName;
     document.form.next_page.value = pageName;
+
+    var prefLang = document.getElementById("preferred_lang").value;
+    applyI18n(prefLang);
 
     var enabled = (custom_settings.mn_enabled !== undefined) ? custom_settings.mn_enabled : "1";
     document.getElementById("mn_enabled").value = enabled;
@@ -405,11 +387,18 @@ function loadLastLog() {
 <iframe name="hidden_frame" id="hidden_frame" width="0" height="0" frameborder="0"></iframe>
 
 <form method="post" name="form" action="/start_apply.htm" target="hidden_frame">
+<input type="hidden" name="productid" value="<% nvram_get("productid"); %>">
 <input type="hidden" name="current_page" value="">
 <input type="hidden" name="next_page" value="">
+<input type="hidden" name="group_id" value="">
+<input type="hidden" name="modified" value="0">
 <input type="hidden" name="action_mode" value="apply">
 <input type="hidden" name="action_script" value="">
 <input type="hidden" name="action_wait" value="2">
+<input type="hidden" name="first_time" value="">
+<input type="hidden" name="preferred_lang" id="preferred_lang" value="<% nvram_get("preferred_lang"); %>">
+<input type="hidden" name="firmver" value="<% nvram_get("firmver"); %>">
+<input type="hidden" name="flag" value="">
 <input type="hidden" name="amng_custom" id="amng_custom" value="">
 
 <table class="content" align="center" cellpadding="0" cellspacing="0">
